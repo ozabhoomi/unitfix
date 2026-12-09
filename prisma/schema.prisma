@@ -1,0 +1,60 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Category {
+  Plumbing
+  Electrical
+  Appliance
+  Other
+}
+
+enum Priority {
+  Low
+  Medium
+  Urgent
+}
+
+enum Status {
+  Open
+  Scheduled
+  Completed
+}
+
+model Property {
+  id        String   @id @default(uuid())
+  name      String
+  address   String
+  createdAt DateTime @default(now())
+  units     Unit[]
+}
+
+model Unit {
+  id          String  @id @default(uuid())
+  label       String
+  tenantName  String?
+  tenantPhone String?
+  property    Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  propertyId  String
+  requests    MaintenanceRequest[]
+}
+
+model MaintenanceRequest {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  category    Category
+  priority    Priority
+  status      Status   @default(Open)
+  vendorName  String?
+  cost        Decimal? @db.Decimal(10, 2)
+  createdAt   DateTime @default(now())
+  completedAt DateTime?
+  unit        Unit @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  unitId      String
+}
