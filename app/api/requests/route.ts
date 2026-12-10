@@ -14,6 +14,7 @@ import type { Prisma } from "@/lib/generated/prisma/client";
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const unitId = searchParams.get("unitId");
+  const propertyId = searchParams.get("propertyId");
   const status = searchParams.get("status");
   const category = searchParams.get("category");
   const priority = searchParams.get("priority");
@@ -23,6 +24,15 @@ export async function GET(request: Request) {
       "GET",
       "/api/requests",
       { error: "The unitId filter must be a valid id." },
+      400
+    );
+  }
+
+  if (propertyId !== null && !UUID_PATTERN.test(propertyId)) {
+    return loggedJson(
+      "GET",
+      "/api/requests",
+      { error: "The propertyId filter must be a valid id." },
       400
     );
   }
@@ -42,6 +52,7 @@ export async function GET(request: Request) {
 
   const where: Prisma.MaintenanceRequestWhereInput = {
     ...(unitId ? { unitId } : {}),
+    ...(propertyId ? { unit: { propertyId } } : {}),
     ...(statusFilter.ok && statusFilter.value ? { status: statusFilter.value } : {}),
     ...(categoryFilter.ok && categoryFilter.value ? { category: categoryFilter.value } : {}),
     ...(priorityFilter.ok && priorityFilter.value ? { priority: priorityFilter.value } : {}),

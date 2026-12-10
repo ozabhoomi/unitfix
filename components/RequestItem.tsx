@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { PriorityBadge, StatusBadge } from "./Badges";
 import { formatDate, formatMoney } from "@/lib/client";
 import type { RequestRow } from "@/lib/types";
@@ -13,7 +14,14 @@ export function RequestItem({
   return (
     <li className="rounded-lg border border-line bg-surface px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="font-medium">{request.title}</p>
+        <p className="font-medium">
+          <Link
+            href={`/requests/${request.id}`}
+            className="text-accent-deep hover:underline"
+          >
+            {request.title}
+          </Link>
+        </p>
         <StatusBadge status={request.status} />
         <PriorityBadge priority={request.priority} />
       </div>

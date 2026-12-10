@@ -36,3 +36,4 @@ export type RequestRow = {
 
 export const CATEGORIES = ["Plumbing", "Electrical", "Appliance", "Other"];
 export const PRIORITIES = ["Low", "Medium", "Urgent"];
+export const STATUSES = ["Open", "Scheduled", "Completed"];

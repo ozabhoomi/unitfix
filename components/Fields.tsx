@@ -93,6 +93,7 @@ export function Select({
   value,
   onChange,
   options,
+  optionLabels,
   error,
   includeBlank,
 }: {
@@ -101,6 +102,7 @@ export function Select({
   value: string;
   onChange: (value: string) => void;
   options: readonly string[];
+  optionLabels?: readonly string[];
   error?: string;
   includeBlank?: string;
 }) {
@@ -120,9 +122,9 @@ export function Select({
         {includeBlank !== undefined && (
           <option value="">{includeBlank}</option>
         )}
-        {options.map((option) => (
+        {options.map((option, index) => (
           <option key={option} value={option}>
-            {option}
+            {optionLabels?.[index] ?? option}
           </option>
         ))}
       </select>
