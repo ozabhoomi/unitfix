@@ -6,47 +6,62 @@ const properties = [
     name: "Maple Court Duplex",
     address: "42 Maple Ct, San Jose, CA 95110",
     units: [
-      { label: "1A", tenantName: "Dana Whitfield", tenantPhone: "408-555-0142" },
-      { label: "1B", tenantName: "Marcus Lee", tenantPhone: "408-555-0177" },
-      { label: "2A", tenantName: null, tenantPhone: null },
-    ],
-    requests: [
       {
-        unitLabel: "1A",
-        title: "Kitchen faucet dripping",
-        description: "Constant drip even when the handle is fully closed.",
-        category: "Plumbing" as const,
-        priority: "Medium" as const,
-        status: "Open" as const,
+        label: "1A",
+        tenantName: "Dana Whitfield",
+        tenantPhone: "408-555-0142",
+        requests: [
+          {
+            title: "Kitchen faucet dripping",
+            description:
+              "Constant drip even when the handle is fully closed.",
+            category: "Plumbing" as const,
+            priority: "Medium" as const,
+            status: "Open" as const,
+          },
+          {
+            title: "Water heater leaking from the base",
+            description:
+              "Tenant reports a puddle under the garage water heater.",
+            category: "Plumbing" as const,
+            priority: "Urgent" as const,
+            status: "Scheduled" as const,
+            vendorName: "Bay Area Plumbing Co.",
+          },
+        ],
       },
       {
-        unitLabel: "1A",
-        title: "Water heater leaking from the base",
-        description: "Tenant reports a puddle under the garage water heater.",
-        category: "Plumbing" as const,
-        priority: "Urgent" as const,
-        status: "Scheduled" as const,
-        vendorName: "Bay Area Plumbing Co.",
+        label: "1B",
+        tenantName: "Marcus Lee",
+        tenantPhone: "408-555-0177",
+        requests: [
+          {
+            title: "Bedroom outlet sparking",
+            description:
+              "Outlet on the north wall sparked when a lamp was plugged in.",
+            category: "Electrical" as const,
+            priority: "Urgent" as const,
+            status: "Completed" as const,
+            vendorName: "Amp & Volt Electric",
+            cost: "240.00",
+          },
+        ],
       },
       {
-        unitLabel: "1B",
-        title: "Bedroom outlet sparking",
-        description: "Outlet on the north wall sparked when a lamp was plugged in.",
-        category: "Electrical" as const,
-        priority: "Urgent" as const,
-        status: "Completed" as const,
-        vendorName: "Amp & Volt Electric",
-        cost: "240.00",
-      },
-      {
-        unitLabel: "2A",
-        title: "Oven not heating past 250F",
-        description: null,
-        category: "Appliance" as const,
-        priority: "Medium" as const,
-        status: "Completed" as const,
-        vendorName: "San Jose Appliance Repair",
-        cost: "175.50",
+        label: "2A",
+        tenantName: null,
+        tenantPhone: null,
+        requests: [
+          {
+            title: "Oven not heating past 250F",
+            description: null,
+            category: "Appliance" as const,
+            priority: "Medium" as const,
+            status: "Completed" as const,
+            vendorName: "San Jose Appliance Repair",
+            cost: "175.50",
+          },
+        ],
       },
     ],
   },
@@ -54,27 +69,36 @@ const properties = [
     name: "Oak Street Fourplex",
     address: "118 Oak St, Santa Clara, CA 95050",
     units: [
-      { label: "A", tenantName: "Priya Raman", tenantPhone: "669-555-0128" },
-      { label: "B", tenantName: "Joe Castellano", tenantPhone: null },
-    ],
-    requests: [
       {
-        unitLabel: "A",
-        title: "AC blowing warm air",
-        description: "Thermostat set to 72 but the air never gets cold.",
-        category: "Appliance" as const,
-        priority: "Medium" as const,
-        status: "Open" as const,
+        label: "A",
+        tenantName: "Priya Raman",
+        tenantPhone: "669-555-0128",
+        requests: [
+          {
+            title: "AC blowing warm air",
+            description:
+              "Thermostat set to 72 but the air never gets cold.",
+            category: "Appliance" as const,
+            priority: "Medium" as const,
+            status: "Open" as const,
+          },
+        ],
       },
       {
-        unitLabel: "B",
-        title: "Rekey after move-out",
-        description: "Previous tenant did not return the copy they made.",
-        category: "Other" as const,
-        priority: "Low" as const,
-        status: "Completed" as const,
-        vendorName: "QuickKey Locksmith",
-        cost: "95.00",
+        label: "B",
+        tenantName: "Joe Castellano",
+        tenantPhone: null,
+        requests: [
+          {
+            title: "Rekey after move-out",
+            description: "Previous tenant did not return the copy they made.",
+            category: "Other" as const,
+            priority: "Low" as const,
+            status: "Completed" as const,
+            vendorName: "QuickKey Locksmith",
+            cost: "95.00",
+          },
+        ],
       },
     ],
   },
@@ -82,7 +106,6 @@ const properties = [
     name: "Willow Lane Cottage",
     address: "7 Willow Ln, Campbell, CA 95008",
     units: [],
-    requests: [],
   },
 ];
 
@@ -95,22 +118,19 @@ async function main() {
     return;
   }
 
-  for (const data of properties) {
-    const { units, requests, ...property } = data;
+  for (const { units, ...property } of properties) {
     await prisma.property.create({
       data: {
         ...property,
         units: {
-          create: units.map((unit) => ({
+          create: units.map(({ requests, ...unit }) => ({
             ...unit,
             requests: {
-              create: requests
-                .filter((request) => request.unitLabel === unit.label)
-                .map(({ unitLabel: _label, ...request }) => ({
-                  ...request,
-                  completedAt:
-                    request.status === "Completed" ? new Date() : null,
-                })),
+              create: requests.map((request) => ({
+                ...request,
+                completedAt:
+                  request.status === "Completed" ? new Date() : null,
+              })),
             },
           })),
         },
@@ -118,8 +138,13 @@ async function main() {
     });
   }
 
+  const unitCount = properties.reduce((n, p) => n + p.units.length, 0);
+  const requestCount = properties.reduce(
+    (n, p) => n + p.units.reduce((m, u) => m + u.requests.length, 0),
+    0
+  );
   console.log(
-    `Seeded ${properties.length} properties, ${properties.reduce((n, p) => n + p.units.length, 0)} units, and 6 maintenance requests.`
+    `Seeded ${properties.length} properties, ${unitCount} units, and ${requestCount} maintenance requests.`
   );
 }
 
