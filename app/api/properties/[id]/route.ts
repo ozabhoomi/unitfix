@@ -139,7 +139,7 @@ export async function DELETE(
         "DELETE",
         `/api/properties/${id}`,
         {
-          error: `"${property.name}" still has ${count} ${count === 1 ? "unit" : "units"} under it. Delete or move those units first.`,
+          error: `"${property.name}" still has ${count} ${count === 1 ? "unit" : "units"} under it. Delete those units first.`,
         },
         409
       );

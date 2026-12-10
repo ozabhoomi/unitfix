@@ -129,7 +129,7 @@ export async function DELETE(_request: Request, { params }: UnitRouteContext) {
         "DELETE",
         `/api/units/${id}`,
         {
-          error: `Unit ${unit.label} still has ${count} maintenance ${count === 1 ? "request" : "requests"} under it. Delete or move those requests first.`,
+          error: `Unit ${unit.label} still has ${count} maintenance ${count === 1 ? "request" : "requests"} under it. Delete those requests first.`,
         },
         409
       );

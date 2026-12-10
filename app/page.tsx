@@ -1,69 +1,122 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { EmptyState } from "@/components/EmptyState";
+import { RequestItem } from "@/components/RequestItem";
+import { apiFetch, formatMoney } from "@/lib/client";
+import type { PropertyRow, RequestRow } from "@/lib/types";
+
+export default function DashboardPage() {
+  const [properties, setProperties] = useState<PropertyRow[] | null>(null);
+  const [requests, setRequests] = useState<RequestRow[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  async function load() {
+    const [propertiesResult, requestsResult] = await Promise.all([
+      apiFetch<{ properties: PropertyRow[] }>("GET", "/api/properties"),
+      apiFetch<{ requests: RequestRow[] }>("GET", "/api/requests"),
+    ]);
+    if (!propertiesResult.ok) {
+      setLoadError(propertiesResult.error);
+      return;
+    }
+    if (!requestsResult.ok) {
+      setLoadError(requestsResult.error);
+      return;
+    }
+    setProperties(propertiesResult.data.properties);
+    setRequests(requestsResult.data.requests);
+  }
+
+  useEffect(() => {
+    Promise.resolve().then(load);
+  }, []);
+
+  if (loadError) {
+    return <p role="alert" className="text-sm text-danger">{loadError}</p>;
+  }
+
+  if (requests === null || properties === null) {
+    return <p className="text-sm text-muted">Loading…</p>;
+  }
+
+  const open = requests.filter((r) => r.status === "Open").length;
+  const urgent = requests.filter(
+    (r) => r.priority === "Urgent" && r.status !== "Completed"
+  ).length;
+  const scheduled = requests.filter((r) => r.status === "Scheduled").length;
+  const spend = properties.reduce((sum, p) => sum + p.totalSpend, 0);
+  const recent = requests.slice(0, 5);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-2xl font-semibold">Dashboard</h1>
+        <p className="mt-1 text-sm text-muted">
+          Maintenance across {properties.length}{" "}
+          {properties.length === 1 ? "property" : "properties"}.
+        </p>
+      </div>
+
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatCard label="Open requests" value={String(open)} tone="text-amber" />
+        <StatCard label="Urgent (not done)" value={String(urgent)} tone="text-danger" />
+        <StatCard label="Scheduled" value={String(scheduled)} tone="text-info" />
+        <StatCard
+          label="Total repair spend"
+          value={formatMoney(spend) ?? "$0"}
+          tone="text-accent-deep"
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+      </dl>
+
+      <section aria-labelledby="recent-requests">
+        <div className="flex items-center justify-between">
+          <h2 id="recent-requests" className="text-lg font-semibold">
+            Recent requests
+          </h2>
+          <Link href="/requests" className="text-sm font-medium text-accent hover:text-accent-deep">
+            View all
+          </Link>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+        {recent.length === 0 ? (
+          <div className="mt-3">
+            <EmptyState
+              title="No maintenance requests yet"
+              hint={
+                properties.length === 0
+                  ? "Add your first property, then create a unit, then log a request for it."
+                  : "Pick one of your units and log the first request for it."
+              }
+              linkHref="/properties"
+              linkLabel="Go to properties"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+          </div>
+        ) : (
+          <ul className="mt-3 space-y-2">
+            {recent.map((request) => (
+              <RequestItem key={request.id} request={request} />
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function StatCard({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string;
+  tone: string;
+}) {
+  return (
+    <div className="rounded-xl border border-line bg-surface px-4 py-3">
+      <dt className="text-xs font-medium text-muted">{label}</dt>
+      <dd className={"mt-1 text-2xl font-semibold " + tone}>{value}</dd>
     </div>
   );
 }
