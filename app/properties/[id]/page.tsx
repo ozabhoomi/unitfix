@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Notice } from "@/components/Notice";
 import { Select, TextArea, TextInput } from "@/components/Fields";
 import { RequestItem } from "@/components/RequestItem";
+import { BuildingIcon } from "@/components/BuildingIcon";
 import { apiFetch, formatMoney } from "@/lib/client";
 import { takeFlash } from "@/lib/flash";
 import { CATEGORIES, PRIORITIES, type PropertyRow, type UnitRow } from "@/lib/types";
@@ -197,42 +198,68 @@ export default function PropertyDetailPage({
     await refresh();
   }
 
-  const totalSpend = formatMoney(property.totalSpend) ?? "$0";
-
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted">
-            <Link href="/properties" className="hover:underline">
-              Properties
-            </Link>{" "}
-            / {property.name}
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold">{property.name}</h1>
-          <p className="text-sm text-muted">{property.address}</p>
+      <div className="overflow-hidden rounded-xl border border-line bg-surface">
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-accent-soft px-5 py-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-white text-accent-deep shadow-sm">
+              <BuildingIcon className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-muted">
+                <Link href="/properties" className="hover:underline">
+                  Properties
+                </Link>{" "}
+                / {property.name}
+              </p>
+              <h1 className="text-xl font-bold text-accent-deep">
+                {property.name}
+              </h1>
+              <p className="text-xs text-muted">{property.address}</p>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setEditingProperty((open) => !open);
+                setPropertyForm({ name: property.name, address: property.address });
+                setFieldErrors({});
+              }}
+              aria-expanded={editingProperty}
+              className="rounded-full border border-accent/20 bg-white px-3 py-1.5 text-xs font-medium hover:border-accent"
+            >
+              {editingProperty ? "Cancel edit" : "Edit property"}
+            </button>
+            <button
+              type="button"
+              onClick={deleteProperty}
+              className="rounded-full border border-accent/20 bg-white px-3 py-1.5 text-xs font-medium text-danger hover:border-danger"
+            >
+              Delete property
+            </button>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setEditingProperty((open) => !open);
-              setPropertyForm({ name: property.name, address: property.address });
-              setFieldErrors({});
-            }}
-            aria-expanded={editingProperty}
-            className="rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium hover:bg-canvas"
-          >
-            {editingProperty ? "Cancel edit" : "Edit property"}
-          </button>
-          <button
-            type="button"
-            onClick={deleteProperty}
-            className="rounded-full border border-line px-3 py-1.5 text-xs font-medium text-danger hover:border-danger hover:bg-danger-soft"
-          >
-            Delete property
-          </button>
-        </div>
+        <dl className="grid grid-cols-2 divide-line sm:grid-cols-4 sm:divide-x">
+          <MiniStat label="Units" value={String(property.unitCount)} />
+          <MiniStat
+            label="Open requests"
+            value={String(property.openRequests)}
+            tone={property.openRequests > 0 ? "text-amber" : "text-ink"}
+          />
+          <MiniStat
+            label="Total repair spend"
+            value={formatMoney(property.totalSpend) ?? "$0"}
+            tone="text-accent-deep"
+          />
+          <MiniStat
+            label="Requests logged"
+            value={String(
+              property.units?.reduce((n, u) => n + (u.requests?.length ?? 0), 0) ?? 0
+            )}
+          />
+        </dl>
       </div>
 
       {feedback && (
@@ -241,41 +268,32 @@ export default function PropertyDetailPage({
         </Notice>
       )}
 
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="Units" value={String(property.unitCount)} />
-        <Stat label="Open requests" value={String(property.openRequests)} />
-        <Stat label="Total repair spend" value={totalSpend} />
-        <Stat
-          label="Requests logged"
-          value={String(
-            property.units?.reduce((n, u) => n + (u.requests?.length ?? 0), 0) ?? 0
-          )}
-        />
-      </dl>
-
       {editingProperty && (
         <form
           onSubmit={saveProperty}
           className="space-y-4 rounded-xl border border-line bg-surface p-5"
           aria-label="Edit property"
         >
-          <TextInput
-            id="edit-property-name"
-            label="Property name"
-            value={propertyForm.name}
-            onChange={(name) => setPropertyForm((f) => ({ ...f, name }))}
-            error={fieldErrors.name}
-          />
-          <TextInput
-            id="edit-property-address"
-            label="Address"
-            value={propertyForm.address}
-            onChange={(address) => setPropertyForm((f) => ({ ...f, address }))}
-            error={fieldErrors.address}
-          />
+          <h2 className="text-lg font-semibold">Edit property</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextInput
+              id="edit-property-name"
+              label="Property name"
+              value={propertyForm.name}
+              onChange={(name) => setPropertyForm((f) => ({ ...f, name }))}
+              error={fieldErrors.name}
+            />
+            <TextInput
+              id="edit-property-address"
+              label="Address"
+              value={propertyForm.address}
+              onChange={(address) => setPropertyForm((f) => ({ ...f, address }))}
+              error={fieldErrors.address}
+            />
+          </div>
           <button
             type="submit"
-            className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-deep"
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-deep"
           >
             Save changes
           </button>
@@ -295,9 +313,9 @@ export default function PropertyDetailPage({
               setFieldErrors({});
             }}
             aria-expanded={addingUnit}
-            className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-deep"
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-deep"
           >
-            {addingUnit ? "Cancel" : "Add unit"}
+            {addingUnit ? "Cancel" : "+ Add unit"}
           </button>
         </div>
 
@@ -333,7 +351,7 @@ export default function PropertyDetailPage({
             </div>
             <button
               type="submit"
-              className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-deep"
+              className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-deep"
             >
               Save unit
             </button>
@@ -359,14 +377,25 @@ export default function PropertyDetailPage({
               return (
                 <li
                   key={unit.id}
-                  className="rounded-xl border border-line bg-surface p-5"
+                  className="overflow-hidden rounded-xl border border-line bg-surface"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3 bg-canvas px-4 py-3">
                     <div>
-                      <h3 className="font-semibold">Unit {unit.label}</h3>
-                      <p className="text-sm text-muted">
-                        {unit.tenantName ?? "Vacant"}
-                        {unit.tenantPhone ? ` · ${unit.tenantPhone}` : ""}
+                      <h3 className="font-semibold">
+                        Unit {unit.label}
+                        {unit.tenantName ? (
+                          <span className="ml-2 text-xs font-normal text-muted">
+                            {unit.tenantName}
+                            {unit.tenantPhone ? ` · ${unit.tenantPhone}` : ""}
+                          </span>
+                        ) : (
+                          <span className="ml-2 text-xs font-normal text-muted">
+                            Vacant
+                          </span>
+                        )}
+                      </h3>
+                      <p className="text-xs text-muted">
+                        Repair spend: {formatMoney(unitSpend) ?? "$0"}
                       </p>
                     </div>
                     <div className="flex gap-2">
@@ -381,7 +410,7 @@ export default function PropertyDetailPage({
                         aria-expanded={requestOpen}
                         className="rounded-full bg-accent px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-deep"
                       >
-                        {requestOpen ? "Cancel request" : "New request"}
+                        {requestOpen ? "Cancel request" : "+ New request"}
                       </button>
                       <button
                         type="button"
@@ -396,14 +425,14 @@ export default function PropertyDetailPage({
                           setRequestUnitId(null);
                         }}
                         aria-expanded={isEditing}
-                        className="rounded-full border border-line px-3 py-1.5 text-xs font-medium hover:bg-canvas"
+                        className="rounded-full border border-line px-3 py-1.5 text-xs font-medium hover:bg-surface"
                       >
                         {isEditing ? "Cancel edit" : "Edit"}
                       </button>
                       <button
                         type="button"
                         onClick={() => deleteUnit(unit)}
-                        className="rounded-full border border-line px-3 py-1.5 text-xs font-medium text-danger hover:border-danger hover:bg-danger-soft"
+                        className="rounded-full border border-line px-3 py-1.5 text-xs font-medium text-danger hover:border-danger"
                       >
                         Delete
                       </button>
@@ -413,7 +442,7 @@ export default function PropertyDetailPage({
                   {isEditing && (
                     <form
                       onSubmit={(event) => saveUnit(event, unit.id)}
-                      className="mt-4 space-y-4 rounded-lg bg-canvas p-4"
+                      className="space-y-4 border-b border-line bg-canvas p-4"
                       aria-label={`Edit unit ${unit.label}`}
                     >
                       <div className="grid gap-4 sm:grid-cols-3">
@@ -445,7 +474,7 @@ export default function PropertyDetailPage({
                       </div>
                       <button
                         type="submit"
-                        className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-deep"
+                        className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-deep"
                       >
                         Save unit
                       </button>
@@ -455,7 +484,7 @@ export default function PropertyDetailPage({
                   {requestOpen && (
                     <form
                       onSubmit={(event) => createRequest(event, unit.id)}
-                      className="mt-4 space-y-4 rounded-lg bg-canvas p-4"
+                      className="space-y-4 border-b border-line bg-canvas p-4"
                       aria-label={`New maintenance request for unit ${unit.label}`}
                     >
                       <TextInput
@@ -495,19 +524,15 @@ export default function PropertyDetailPage({
                       </div>
                       <button
                         type="submit"
-                        className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-deep"
+                        className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-deep"
                       >
                         Create request
                       </button>
                     </form>
                   )}
 
-                  <p className="mt-3 text-xs text-muted">
-                    Repair spend: {formatMoney(unitSpend) ?? "$0"}
-                  </p>
-
                   {unit.requests && unit.requests.length > 0 ? (
-                    <ul className="mt-2 space-y-2">
+                    <ul>
                       {unit.requests.map((request) => (
                         <RequestItem
                           key={request.id}
@@ -518,7 +543,7 @@ export default function PropertyDetailPage({
                       ))}
                     </ul>
                   ) : (
-                    <p className="mt-2 rounded-lg border border-dashed border-line px-4 py-4 text-center text-xs text-muted">
+                    <p className="px-4 py-5 text-center text-xs text-muted">
                       No requests for this unit yet.
                     </p>
                   )}
@@ -532,11 +557,19 @@ export default function PropertyDetailPage({
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function MiniStat({
+  label,
+  value,
+  tone = "text-ink",
+}: {
+  label: string;
+  value: string;
+  tone?: string;
+}) {
   return (
-    <div className="rounded-xl border border-line bg-surface px-4 py-3">
-      <dt className="text-xs font-medium text-muted">{label}</dt>
-      <dd className="mt-1 text-xl font-semibold">{value}</dd>
+    <div className="px-5 py-3">
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className={"mt-0.5 text-lg font-semibold " + tone}>{value}</dd>
     </div>
   );
 }

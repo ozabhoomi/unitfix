@@ -1,15 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { EmptyState } from "@/components/EmptyState";
 import { Notice } from "@/components/Notice";
 import { Select } from "@/components/Fields";
-import { RequestItem } from "@/components/RequestItem";
-import { apiFetch } from "@/lib/client";
+import { PriorityTag } from "@/components/BoardCard";
+import { apiFetch, formatDate, formatMoney } from "@/lib/client";
 import { takeFlash } from "@/lib/flash";
 import { CATEGORIES, PRIORITIES, STATUSES, type PropertyRow, type RequestRow } from "@/lib/types";
 
 const BLANK = "";
+
+const STATUS_DOT: Record<string, string> = {
+  Open: "bg-amber",
+  Scheduled: "bg-info",
+  Completed: "bg-good",
+};
 
 export default function RequestsPage() {
   const [requests, setRequests] = useState<RequestRow[] | null>(null);
@@ -76,8 +83,8 @@ export default function RequestsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Requests</h1>
+      <div className="border-b border-line pb-6">
+        <h1 className="text-3xl font-bold tracking-tight">Requests</h1>
         <p className="mt-1 text-sm text-muted">
           All maintenance requests across your properties, newest first.
         </p>
@@ -142,7 +149,7 @@ export default function RequestsPage() {
               setFilters(cleared);
               load(cleared);
             }}
-            className="w-full rounded-full border border-line px-4 py-2 text-sm font-medium text-muted hover:bg-canvas disabled:opacity-40"
+            className="w-full rounded-lg border border-line px-4 py-2 text-sm font-medium text-muted hover:bg-canvas disabled:opacity-40"
           >
             Clear filters
           </button>
@@ -166,11 +173,68 @@ export default function RequestsPage() {
           />
         )
       ) : (
-        <ul className="space-y-2">
-          {requests.map((request) => (
-            <RequestItem key={request.id} request={request} from="/requests" />
-          ))}
-        </ul>
+        <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+          <table className="w-full min-w-3xl text-sm">
+            <thead>
+              <tr className="border-b border-line bg-canvas text-left text-xs text-muted">
+                <th scope="col" className="px-4 py-2.5 font-medium">Request</th>
+                <th scope="col" className="hidden px-4 py-2.5 font-medium md:table-cell">
+                  Property · Unit
+                </th>
+                <th scope="col" className="px-4 py-2.5 font-medium">Priority</th>
+                <th scope="col" className="px-4 py-2.5 font-medium">Status</th>
+                <th scope="col" className="hidden px-4 py-2.5 font-medium lg:table-cell">
+                  Vendor
+                </th>
+                <th scope="col" className="px-4 py-2.5 text-right font-medium">Cost</th>
+                <th scope="col" className="hidden px-4 py-2.5 font-medium sm:table-cell">
+                  Created
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {requests.map((request) => (
+                <tr key={request.id} className="border-b border-line last:border-0 hover:bg-canvas">
+                  <td className="px-4 py-2.5">
+                    <Link
+                      href={`/requests/${request.id}?from=/requests`}
+                      className="font-medium text-accent-deep hover:underline"
+                    >
+                      {request.title}
+                    </Link>
+                    <span className="block text-xs text-muted md:hidden">
+                      {request.unit?.property?.name} · Unit {request.unit?.label}
+                    </span>
+                  </td>
+                  <td className="hidden px-4 py-2.5 text-xs text-muted md:table-cell">
+                    {request.unit?.property?.name} · Unit {request.unit?.label}
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <PriorityTag priority={request.priority} />
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <span className="flex items-center gap-1.5 text-xs font-medium">
+                      <span
+                        aria-hidden
+                        className={"h-2 w-2 rounded-full " + (STATUS_DOT[request.status] ?? "bg-muted")}
+                      />
+                      {request.status}
+                    </span>
+                  </td>
+                  <td className="hidden px-4 py-2.5 text-xs text-muted lg:table-cell">
+                    {request.vendorName ?? "—"}
+                  </td>
+                  <td className="px-4 py-2.5 text-right font-medium">
+                    {formatMoney(request.cost) ?? "—"}
+                  </td>
+                  <td className="hidden px-4 py-2.5 text-xs text-muted sm:table-cell">
+                    {formatDate(request.createdAt)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

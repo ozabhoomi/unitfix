@@ -108,15 +108,6 @@ export default function DashboardPage() {
   const urgentNotDone = requests.filter(
     (r) => r.priority === "Urgent" && r.status !== "Completed"
   );
-  const attention = requests.filter(
-    (r) =>
-      (r.priority === "Urgent" && r.status !== "Completed") ||
-      r.status === "Open"
-  );
-  const attentionIds = new Set(attention.map((r) => r.id));
-  const boardOpen = open.filter((r) => !attentionIds.has(r.id));
-  const boardScheduled = scheduled.filter((r) => !attentionIds.has(r.id));
-  const boardCompleted = completed.filter((r) => !attentionIds.has(r.id));
   const spend = properties.reduce((sum, p) => sum + p.totalSpend, 0);
 
   return (
@@ -240,31 +231,32 @@ export default function DashboardPage() {
             <StatCard label="Total spend" value={formatMoney(spend) ?? "$0"} />
           </dl>
 
-          {attention.length > 0 && (
-            <section aria-labelledby="attention">
-              <h2
-                id="attention"
-                className="flex items-center gap-2 text-lg font-semibold"
+          <section aria-labelledby="attention">
+            <h2
+              id="attention"
+              className="flex items-center gap-2 text-lg font-semibold"
+            >
+              Needs attention
+              {urgentNotDone.length > 0 && (
+                <span className="rounded-full bg-danger-soft px-2 py-0.5 text-xs font-medium text-danger">
+                  {urgentNotDone.length}
+                </span>
+              )}
+            </h2>
+            {urgentNotDone.length === 0 ? (
+              <p
+                role="status"
+                className="mt-3 rounded-xl border border-dashed border-line bg-surface px-4 py-4 text-sm text-muted"
               >
-                Needs attention
-                {urgentNotDone.length > 0 && (
-                  <span className="rounded-full bg-danger-soft px-2 py-0.5 text-xs font-medium text-danger">
-                    {urgentNotDone.length}{" "}
-                    {urgentNotDone.length === 1 ? "urgent" : "urgent"}
-                  </span>
-                )}
-              </h2>
+                Nothing urgent — all caught up.
+              </p>
+            ) : (
               <ul className="mt-3 space-y-2">
-                {attention.map((request) => (
+                {urgentNotDone.map((request) => (
                   <li key={request.id}>
                     <a
                       href={`/requests/${request.id}?from=/`}
-                      className={
-                        "block rounded-lg border bg-surface p-3 transition-colors hover:border-accent " +
-                        (request.priority === "Urgent"
-                          ? "border-l-4 border-l-danger"
-                          : "border-line")
-                      }
+                      className="block rounded-lg border border-l-4 border-line border-l-danger bg-surface p-3 transition-colors hover:border-accent hover:border-l-danger"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <span className="text-sm font-medium">
@@ -281,8 +273,8 @@ export default function DashboardPage() {
                   </li>
                 ))}
               </ul>
-            </section>
-          )}
+            )}
+          </section>
 
           <section aria-labelledby="board">
             <h2 id="board" className="text-lg font-semibold">
@@ -290,23 +282,23 @@ export default function DashboardPage() {
             </h2>
             <div className="mt-3 grid gap-4 md:grid-cols-3">
               <BoardColumn
-                label="Opened"
+                label="Open"
                 dot="bg-amber"
-                requests={boardOpen}
+                requests={open}
                 from="/"
-                emptyNote="Open items are in Needs attention above."
+                emptyNote="Nothing open right now."
               />
               <BoardColumn
                 label="Scheduled"
                 dot="bg-info"
-                requests={boardScheduled}
+                requests={scheduled}
                 from="/"
-                emptyNote="Nothing in progress right now."
+                emptyNote="Nothing scheduled yet."
               />
               <BoardColumn
                 label="Completed"
                 dot="bg-good"
-                requests={boardCompleted}
+                requests={completed}
                 from="/"
                 emptyNote="Nothing completed yet."
               />

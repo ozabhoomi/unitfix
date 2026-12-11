@@ -166,8 +166,8 @@ function RequestDetailInner() {
             "No unit"
           )}
         </p>
-        <div className="mt-1 flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold">{request.title}</h1>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <h1 className="text-3xl font-bold tracking-tight">{request.title}</h1>
           <StatusBadge status={request.status} />
           <PriorityBadge priority={request.priority} />
         </div>
@@ -179,30 +179,21 @@ function RequestDetailInner() {
         </Notice>
       )}
 
-      <div className="flex flex-wrap gap-x-8 gap-y-2 rounded-xl border border-line bg-surface px-5 py-4 text-sm">
-        <div>
-          <dt className="text-xs text-muted">Category</dt>
-          <dd className="font-medium">{request.category}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted">Vendor</dt>
-          <dd className="font-medium">{request.vendorName ?? "—"}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted">Cost</dt>
-          <dd className="font-medium">{formatMoney(request.cost) ?? "—"}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted">Created</dt>
-          <dd className="font-medium">{formatDate(request.createdAt)}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted">Completed</dt>
-          <dd className="font-medium">
-            {request.completedAt ? formatDate(request.completedAt) : "Not yet"}
-          </dd>
-        </div>
-      </div>
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <InfoCard label="Category" value={request.category} />
+        <InfoCard label="Vendor" value={request.vendorName ?? "—"} />
+        <InfoCard
+          label="Cost"
+          value={formatMoney(request.cost) ?? "—"}
+          tone={request.cost !== null ? "text-accent-deep" : "text-ink"}
+        />
+        <InfoCard label="Created" value={formatDate(request.createdAt)} />
+        <InfoCard
+          label="Completed"
+          value={request.completedAt ? formatDate(request.completedAt) : "Not yet"}
+          tone={request.completedAt ? "text-good" : "text-ink"}
+        />
+      </dl>
 
       <form
         onSubmit={save}
@@ -291,14 +282,14 @@ function RequestDetailInner() {
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="submit"
-            className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-deep"
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-deep"
           >
             Save changes
           </button>
           <button
             type="button"
             onClick={deleteRequest}
-            className="rounded-full border border-line px-4 py-2 text-sm font-medium text-danger hover:border-danger hover:bg-danger-soft"
+            className="rounded-lg border border-line px-4 py-2 text-sm font-medium text-danger hover:border-danger hover:bg-danger-soft"
           >
             Delete request
           </button>
@@ -308,6 +299,25 @@ function RequestDetailInner() {
           </p>
         </div>
       </form>
+    </div>
+  );
+}
+
+function InfoCard({
+  label,
+  value,
+  tone = "text-ink",
+}: {
+  label: string;
+  value: string;
+  tone?: string;
+}) {
+  return (
+    <div className="rounded-xl border border-line bg-surface px-4 py-3">
+      <dt className="text-xs font-medium uppercase tracking-wide text-muted">
+        {label}
+      </dt>
+      <dd className={"mt-1 font-semibold " + tone}>{value}</dd>
     </div>
   );
 }

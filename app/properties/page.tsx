@@ -5,7 +5,9 @@ import Link from "next/link";
 import { EmptyState } from "@/components/EmptyState";
 import { Notice } from "@/components/Notice";
 import { TextInput } from "@/components/Fields";
+import { BuildingIcon } from "@/components/BuildingIcon";
 import { apiFetch, formatMoney } from "@/lib/client";
+import { takeFlash } from "@/lib/flash";
 import type { PropertyRow } from "@/lib/types";
 
 type Feedback = { kind: "success" | "error"; text: string } | null;
@@ -30,7 +32,11 @@ export default function PropertiesPage() {
   }
 
   useEffect(() => {
-    Promise.resolve().then(load);
+    Promise.resolve().then(async () => {
+      const message = takeFlash();
+      if (message) setFeedback({ kind: "success", text: message });
+      await load();
+    });
   }, []);
 
   async function submitCreate(event: React.FormEvent) {
@@ -79,9 +85,9 @@ export default function PropertiesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-6">
         <div>
-          <h1 className="text-2xl font-semibold">Properties</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Properties</h1>
           <p className="mt-1 text-sm text-muted">
             Your rentals, with unit counts and repair spend.
           </p>
@@ -93,10 +99,10 @@ export default function PropertiesPage() {
             setFeedback(null);
             setFieldErrors({});
           }}
-          className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-deep"
           aria-expanded={creating}
+          className="rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-accent-deep"
         >
-          {creating ? "Cancel" : "Add property"}
+          {creating ? "Cancel" : "+ Add property"}
         </button>
       </div>
 
@@ -112,25 +118,28 @@ export default function PropertiesPage() {
           className="space-y-4 rounded-xl border border-line bg-surface p-5"
           aria-label="Add property"
         >
-          <TextInput
-            id="property-name"
-            label="Property name"
-            value={form.name}
-            onChange={(name) => setForm((f) => ({ ...f, name }))}
-            error={fieldErrors.name}
-            placeholder="Maple Court Duplex"
-          />
-          <TextInput
-            id="property-address"
-            label="Address"
-            value={form.address}
-            onChange={(address) => setForm((f) => ({ ...f, address }))}
-            error={fieldErrors.address}
-            placeholder="42 Maple Ct, San Jose, CA"
-          />
+          <h2 className="text-lg font-semibold">New property</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextInput
+              id="property-name"
+              label="Property name"
+              value={form.name}
+              onChange={(name) => setForm((f) => ({ ...f, name }))}
+              error={fieldErrors.name}
+              placeholder="Maple Court Duplex"
+            />
+            <TextInput
+              id="property-address"
+              label="Address"
+              value={form.address}
+              onChange={(address) => setForm((f) => ({ ...f, address }))}
+              error={fieldErrors.address}
+              placeholder="42 Maple Ct, San Jose, CA"
+            />
+          </div>
           <button
             type="submit"
-            className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-deep"
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-deep"
           >
             Save property
           </button>
@@ -145,44 +154,51 @@ export default function PropertiesPage() {
           hint="Add your first property with the button above, then add its units."
         />
       ) : (
-        <ul className="space-y-3">
+        <ul className="space-y-4">
           {properties.map((property) => (
             <li
               key={property.id}
-              className="rounded-xl border border-line bg-surface p-5"
+              className="overflow-hidden rounded-xl border border-line bg-surface"
             >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="font-semibold">
-                    <Link
-                      href={`/properties/${property.id}`}
-                      className="text-accent-deep hover:underline"
-                    >
-                      {property.name}
-                    </Link>
-                  </h2>
-                  <p className="text-sm text-muted">{property.address}</p>
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-accent-soft px-5 py-3">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-accent-deep shadow-sm">
+                    <BuildingIcon className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <h2 className="font-semibold text-accent-deep">
+                      <Link
+                        href={`/properties/${property.id}`}
+                        className="hover:underline"
+                      >
+                        {property.name}
+                      </Link>
+                    </h2>
+                    <p className="text-xs text-muted">{property.address}</p>
+                  </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => deleteProperty(property)}
-                  className="rounded-full border border-line px-3 py-1.5 text-xs font-medium text-danger hover:border-danger hover:bg-danger-soft"
+                  className="rounded-full border border-accent/20 bg-white px-3 py-1.5 text-xs font-medium text-danger hover:border-danger"
                 >
                   Delete
                 </button>
               </div>
-              <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
-                <div className="flex gap-1">
-                  <dt className="text-muted">Units:</dt>
-                  <dd className="font-medium">{property.unitCount}</dd>
+              <dl className="grid grid-cols-3 divide-x divide-line px-5 py-3">
+                <div className="px-1">
+                  <dt className="text-xs text-muted">Units</dt>
+                  <dd className="text-lg font-semibold">{property.unitCount}</dd>
                 </div>
-                <div className="flex gap-1">
-                  <dt className="text-muted">Open requests:</dt>
-                  <dd className="font-medium">{property.openRequests}</dd>
+                <div className="px-4">
+                  <dt className="text-xs text-muted">Open requests</dt>
+                  <dd className="text-lg font-semibold">
+                    {property.openRequests}
+                  </dd>
                 </div>
-                <div className="flex gap-1">
-                  <dt className="text-muted">Repair spend:</dt>
-                  <dd className="font-medium">
+                <div className="px-1">
+                  <dt className="text-xs text-muted">Repair spend</dt>
+                  <dd className="text-lg font-semibold">
                     {formatMoney(property.totalSpend) ?? "$0"}
                   </dd>
                 </div>
