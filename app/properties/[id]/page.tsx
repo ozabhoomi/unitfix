@@ -7,6 +7,7 @@ import { Notice } from "@/components/Notice";
 import { Select, TextArea, TextInput } from "@/components/Fields";
 import { RequestItem } from "@/components/RequestItem";
 import { apiFetch, formatMoney } from "@/lib/client";
+import { takeFlash } from "@/lib/flash";
 import { CATEGORIES, PRIORITIES, type PropertyRow, type UnitRow } from "@/lib/types";
 
 type Feedback = { kind: "success" | "error"; text: string } | null;
@@ -54,6 +55,8 @@ export default function PropertyDetailPage({
 
   useEffect(() => {
     Promise.resolve().then(async () => {
+      const message = takeFlash();
+      if (message) setFeedback({ kind: "success", text: message });
       const { id } = await params;
       await load(id);
     });
@@ -506,7 +509,12 @@ export default function PropertyDetailPage({
                   {unit.requests && unit.requests.length > 0 ? (
                     <ul className="mt-2 space-y-2">
                       {unit.requests.map((request) => (
-                        <RequestItem key={request.id} request={request} showUnit={false} />
+                        <RequestItem
+                          key={request.id}
+                          request={request}
+                          showUnit={false}
+                          from={`/properties/${property.id}`}
+                        />
                       ))}
                     </ul>
                   ) : (

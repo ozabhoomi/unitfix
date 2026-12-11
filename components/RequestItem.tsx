@@ -6,17 +6,21 @@ import type { RequestRow } from "@/lib/types";
 export function RequestItem({
   request,
   showUnit = true,
+  from,
 }: {
   request: RequestRow;
   showUnit?: boolean;
+  from?: string;
 }) {
   const cost = formatMoney(request.cost);
+  const detailHref =
+    "/requests/" + request.id + (from ? `?from=${encodeURIComponent(from)}` : "");
   return (
     <li className="rounded-lg border border-line bg-surface px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
         <p className="font-medium">
           <Link
-            href={`/requests/${request.id}`}
+            href={detailHref}
             className="text-accent-deep hover:underline"
           >
             {request.title}

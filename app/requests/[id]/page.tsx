@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Notice } from "@/components/Notice";
 import { PriorityBadge, StatusBadge } from "@/components/Badges";
 import { Select, TextArea, TextInput } from "@/components/Fields";
 import { apiFetch, formatDate, formatMoney } from "@/lib/client";
+import { flashNotice, takeFlash } from "@/lib/flash";
 import { CATEGORIES, PRIORITIES, STATUSES, type RequestRow } from "@/lib/types";
 
 type Feedback = { kind: "success" | "error"; text: string } | null;
@@ -33,15 +34,35 @@ function toForm(request: RequestRow): RequestForm {
   };
 }
 
-export default function RequestDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default function RequestDetailPage() {
+  return (
+    <Suspense fallback={null}>
+      <RequestDetailInner />
+    </Suspense>
+  );
+}
+
+function RequestDetailInner() {
   const router = useRouter();
+  const { id } = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
+  const from = searchParams.get("from") ?? "";
+
   const [request, setRequest] = useState<RequestRow | null>(null);
   const [missing, setMissing] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [form, setForm] = useState<RequestForm | null>(null);
 
-  async function load(id: string) {
+  const back = from.startsWith("/")
+    ? from
+    : request?.unit?.property
+      ? `/properties/${request.unit.property.id}`
+      : "/requests";
+
+  const backLabel = from === "/" ? "Back to dashboard" : "Back";
+
+  async function load() {
     const result = await apiFetch<{ request: RequestRow }>(
       "GET",
       `/api/requests/${id}`
@@ -56,10 +77,12 @@ export default function RequestDetailPage({ params }: { params: Promise<{ id: st
 
   useEffect(() => {
     Promise.resolve().then(async () => {
-      const { id } = await params;
-      await load(id);
+      const message = takeFlash();
+      if (message) setFeedback({ kind: "success", text: message });
+      await load();
     });
-  }, [params]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
   if (missing) {
     return (
@@ -94,18 +117,13 @@ export default function RequestDetailPage({ params }: { params: Promise<{ id: st
       setFieldErrors(result.fields ?? {});
       return;
     }
-    setRequest(result.data.request);
-    setForm(toForm(result.data.request));
-    setFeedback({ kind: "success", text: "Request updated." });
+    flashNotice(`Request "${result.data.request.title}" updated.`);
+    router.push(back);
   }
 
   async function deleteRequest() {
     setFeedback(null);
-    if (
-      !window.confirm(
-        `Delete "${request!.title}"? This can't be undone.`
-      )
-    ) {
+    if (!window.confirm(`Delete "${request!.title}"? This can't be undone.`)) {
       return;
     }
     const result = await apiFetch<{ id: string }>(
@@ -116,7 +134,8 @@ export default function RequestDetailPage({ params }: { params: Promise<{ id: st
       setFeedback({ kind: "error", text: result.error });
       return;
     }
-    router.push(property ? `/properties/${property.id}` : "/requests");
+    flashNotice(`Request "${request!.title}" deleted.`);
+    router.push(back);
   }
 
   function set<K extends keyof RequestForm>(key: K, value: string) {
@@ -126,14 +145,15 @@ export default function RequestDetailPage({ params }: { params: Promise<{ id: st
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-xs font-medium uppercase tracking-wide text-muted">
-          <Link href="/requests" className="hover:underline">
-            Requests
-          </Link>
-          {property && (
+        <Link
+          href={back}
+          className="text-xs font-medium text-muted hover:text-accent hover:underline"
+        >
+          ← {backLabel}
+        </Link>
+        <p className="mt-2 text-xs font-medium uppercase tracking-wide text-muted">
+          {property ? (
             <>
-              {" "}
-              /{" "}
               <Link
                 href={`/properties/${property.id}`}
                 className="hover:underline"
@@ -142,6 +162,8 @@ export default function RequestDetailPage({ params }: { params: Promise<{ id: st
               </Link>{" "}
               / Unit {unit?.label}
             </>
+          ) : (
+            "No unit"
           )}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -236,24 +258,36 @@ export default function RequestDetailPage({ params }: { params: Promise<{ id: st
               value={form.vendorName}
               onChange={(vendorName) => set("vendorName", vendorName)}
               error={fieldErrors.vendorName}
-              placeholder="Bay Area Plumbing Co."
+              placeholder="e.g. Bay Area Plumbing Co."
             />
-            {form.status === "Completed" && !form.vendorName.trim() && !fieldErrors.vendorName && (
-              <p className="mt-1 text-xs text-muted">
-                A vendor name is required to mark a request Completed.
-              </p>
-            )}
+            {form.status === "Completed" &&
+              !form.vendorName.trim() &&
+              !fieldErrors.vendorName && (
+                <p className="mt-1 text-xs text-muted">
+                  A vendor name is required to mark a request Completed.
+                </p>
+              )}
           </div>
         </div>
-        <TextInput
-          id="request-cost"
-          label="Cost in USD (optional)"
-          type="text"
-          value={form.cost}
-          onChange={(cost) => set("cost", cost)}
-          error={fieldErrors.cost}
-          placeholder="150.00"
-        />
+        <div>
+          <TextInput
+            id="request-cost"
+            label="Cost in USD"
+            type="text"
+            value={form.cost}
+            onChange={(cost) => set("cost", cost)}
+            error={fieldErrors.cost}
+            placeholder="e.g. 120.00"
+          />
+          {form.status === "Completed" &&
+            form.cost.trim() === "" &&
+            !fieldErrors.cost && (
+              <p className="mt-1 text-xs text-muted">
+                A cost is required to mark a request Completed. Enter 0 if the
+                repair was free.
+              </p>
+            )}
+        </div>
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="submit"

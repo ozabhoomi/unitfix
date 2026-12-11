@@ -6,6 +6,7 @@ import { Notice } from "@/components/Notice";
 import { Select } from "@/components/Fields";
 import { RequestItem } from "@/components/RequestItem";
 import { apiFetch } from "@/lib/client";
+import { takeFlash } from "@/lib/flash";
 import { CATEGORIES, PRIORITIES, STATUSES, type PropertyRow, type RequestRow } from "@/lib/types";
 
 const BLANK = "";
@@ -14,6 +15,7 @@ export default function RequestsPage() {
   const [requests, setRequests] = useState<RequestRow[] | null>(null);
   const [properties, setProperties] = useState<PropertyRow[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [filters, setFilters] = useState({
     status: BLANK,
     category: BLANK,
@@ -45,6 +47,8 @@ export default function RequestsPage() {
 
   useEffect(() => {
     Promise.resolve().then(async () => {
+      const message = takeFlash();
+      if (message) setNotice(message);
       const result = await apiFetch<{ properties: PropertyRow[] }>(
         "GET",
         "/api/properties"
@@ -78,6 +82,12 @@ export default function RequestsPage() {
           All maintenance requests across your properties, newest first.
         </p>
       </div>
+
+      {notice && (
+        <Notice kind="success" onDismiss={() => setNotice(null)}>
+          {notice}
+        </Notice>
+      )}
 
       {loadError && (
         <Notice kind="error" onDismiss={() => setLoadError(null)}>
@@ -158,7 +168,7 @@ export default function RequestsPage() {
       ) : (
         <ul className="space-y-2">
           {requests.map((request) => (
-            <RequestItem key={request.id} request={request} />
+            <RequestItem key={request.id} request={request} from="/requests" />
           ))}
         </ul>
       )}

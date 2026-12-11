@@ -90,6 +90,12 @@ export async function PUT(request: Request, { params }: RequestRouteContext) {
       });
     }
 
+    if (values.status === "Completed" && values.cost === null) {
+      return validationError("PUT", `/api/requests/${id}`, {
+        cost: "A request can't be marked Completed without a cost. Enter 0 if the repair was free.",
+      });
+    }
+
     const updated = await prisma.maintenanceRequest.update({
       where: { id },
       data: {
