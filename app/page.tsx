@@ -4,9 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Notice } from "@/components/Notice";
 import { Select, TextArea, TextInput } from "@/components/Fields";
-import { RequestRowItem } from "@/components/RequestRowItem";
+import { BoardCard, PriorityTag } from "@/components/BoardCard";
 import { EmptyState } from "@/components/EmptyState";
-import { apiFetch, formatMoney } from "@/lib/client";
+import { apiFetch, formatDate, formatMoney } from "@/lib/client";
 import { takeFlash } from "@/lib/flash";
 import {
   CATEGORIES,
@@ -105,35 +105,46 @@ export default function DashboardPage() {
   const open = requests.filter((r) => r.status === "Open");
   const scheduled = requests.filter((r) => r.status === "Scheduled");
   const completed = requests.filter((r) => r.status === "Completed");
-  const urgent = open.filter((r) => r.priority === "Urgent");
-  const attention = [
-    ...open.sort((a, b) => b.priority.localeCompare(a.priority)),
-  ];
+  const urgentNotDone = requests.filter(
+    (r) => r.priority === "Urgent" && r.status !== "Completed"
+  );
+  const attention = requests.filter(
+    (r) =>
+      (r.priority === "Urgent" && r.status !== "Completed") ||
+      r.status === "Open"
+  );
+  const attentionIds = new Set(attention.map((r) => r.id));
+  const boardOpen = open.filter((r) => !attentionIds.has(r.id));
+  const boardScheduled = scheduled.filter((r) => !attentionIds.has(r.id));
+  const boardCompleted = completed.filter((r) => !attentionIds.has(r.id));
   const spend = properties.reduce((sum, p) => sum + p.totalSpend, 0);
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Dashboard</h1>
-          <p className="mt-1 text-sm text-muted">
-            {open.length + scheduled.length} active{" "}
-            {open.length + scheduled.length === 1 ? "request" : "requests"} across{" "}
-            {properties.length} {properties.length === 1 ? "property" : "properties"}.
-          </p>
+      <div className="border-b border-line pb-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
+            <p className="mt-1 text-sm text-muted">
+              {open.length + scheduled.length} active{" "}
+              {open.length + scheduled.length === 1 ? "request" : "requests"}{" "}
+              across {properties.length}{" "}
+              {properties.length === 1 ? "property" : "properties"}.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setQuickOpen((value) => !value);
+              setFeedback(null);
+              setFieldErrors({});
+            }}
+            aria-expanded={quickOpen}
+            className="rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-accent-deep"
+          >
+            {quickOpen ? "Cancel" : "+ New request"}
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setQuickOpen((value) => !value);
-            setFeedback(null);
-            setFieldErrors({});
-          }}
-          aria-expanded={quickOpen}
-          className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-accent-deep"
-        >
-          {quickOpen ? "Cancel" : "+ New request"}
-        </button>
       </div>
 
       {feedback && (
@@ -198,24 +209,12 @@ export default function DashboardPage() {
           </div>
           <button
             type="submit"
-            className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-deep"
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-deep"
           >
             Create request
           </button>
         </form>
       )}
-
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard label="Open" value={String(open.length)} tone="text-amber" accent="border-l-amber" />
-        <StatCard label="Urgent" value={String(urgent.length)} tone="text-danger" accent="border-l-danger" />
-        <StatCard label="Scheduled" value={String(scheduled.length)} tone="text-info" accent="border-l-info" />
-        <StatCard
-          label="Repair spend"
-          value={formatMoney(spend) ?? "$0"}
-          tone="text-accent-deep"
-          accent="border-l-accent"
-        />
-      </dl>
 
       {requests.length === 0 ? (
         <EmptyState
@@ -230,6 +229,17 @@ export default function DashboardPage() {
         />
       ) : (
         <>
+          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard label="Open" value={String(open.length)} />
+            <StatCard label="Scheduled" value={String(scheduled.length)} />
+            <StatCard
+              label="Urgent, not done"
+              value={String(urgentNotDone.length)}
+              tone={urgentNotDone.length > 0 ? "text-danger" : "text-ink"}
+            />
+            <StatCard label="Total spend" value={formatMoney(spend) ?? "$0"} />
+          </dl>
+
           {attention.length > 0 && (
             <section aria-labelledby="attention">
               <h2
@@ -237,164 +247,116 @@ export default function DashboardPage() {
                 className="flex items-center gap-2 text-lg font-semibold"
               >
                 Needs attention
-                {urgent.length > 0 && (
+                {urgentNotDone.length > 0 && (
                   <span className="rounded-full bg-danger-soft px-2 py-0.5 text-xs font-medium text-danger">
-                    {urgent.length} urgent
+                    {urgentNotDone.length}{" "}
+                    {urgentNotDone.length === 1 ? "urgent" : "urgent"}
                   </span>
                 )}
               </h2>
-              <ul className="mt-3 overflow-hidden rounded-xl border border-line bg-surface">
-                {attention.slice(0, 6).map((request) => (
-                  <RequestRowItem key={request.id} request={request} from="/" />
+              <ul className="mt-3 space-y-2">
+                {attention.map((request) => (
+                  <li key={request.id}>
+                    <a
+                      href={`/requests/${request.id}?from=/`}
+                      className={
+                        "block rounded-lg border bg-surface p-3 transition-colors hover:border-accent " +
+                        (request.priority === "Urgent"
+                          ? "border-l-4 border-l-danger"
+                          : "border-line")
+                      }
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-sm font-medium">
+                          {request.title}
+                        </span>
+                        <PriorityTag priority={request.priority} />
+                      </div>
+                      <p className="mt-1 text-xs text-muted">
+                        {request.unit?.property?.name} · Unit{" "}
+                        {request.unit?.label} · {request.category} · created{" "}
+                        {formatDate(request.createdAt)}
+                      </p>
+                    </a>
+                  </li>
                 ))}
               </ul>
-              {attention.length > 6 && (
-                <p className="mt-2 text-xs text-muted">
-                  And {attention.length - 6} more open —{" "}
-                  <Link href="/requests" className="text-accent hover:underline">
-                    view all
-                  </Link>
-                </p>
-              )}
             </section>
           )}
 
-          <section aria-labelledby="by-status">
-            <h2 id="by-status" className="text-lg font-semibold">
-              By status
+          <section aria-labelledby="board">
+            <h2 id="board" className="text-lg font-semibold">
+              Workflow
             </h2>
-            <div className="mt-3 grid gap-4 lg:grid-cols-3">
-              <StatusGroup
-                title="Open"
-                count={open.length}
-                requests={open.slice(0, 4)}
+            <div className="mt-3 grid gap-4 md:grid-cols-3">
+              <BoardColumn
+                label="Opened"
+                dot="bg-amber"
+                requests={boardOpen}
                 from="/"
+                emptyNote="Open items are in Needs attention above."
               />
-              <StatusGroup
-                title="Scheduled"
-                count={scheduled.length}
-                requests={scheduled.slice(0, 4)}
+              <BoardColumn
+                label="Scheduled"
+                dot="bg-info"
+                requests={boardScheduled}
                 from="/"
+                emptyNote="Nothing in progress right now."
               />
-              <StatusGroup
-                title="Completed"
-                count={completed.length}
-                requests={completed.slice(0, 4)}
+              <BoardColumn
+                label="Completed"
+                dot="bg-good"
+                requests={boardCompleted}
                 from="/"
+                emptyNote="Nothing completed yet."
               />
             </div>
           </section>
-
-          {properties.length > 0 && (
-            <section aria-labelledby="spend">
-              <h2 id="spend" className="text-lg font-semibold">
-                Repair spend by property
-              </h2>
-              <div className="mt-3 overflow-hidden rounded-xl border border-line bg-surface">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-line text-left text-xs text-muted">
-                      <th scope="col" className="px-4 py-2 font-medium">
-                        Property
-                      </th>
-                      <th scope="col" className="px-4 py-2 text-right font-medium">
-                        Units
-                      </th>
-                      <th scope="col" className="px-4 py-2 text-right font-medium">
-                        Open
-                      </th>
-                      <th scope="col" className="px-4 py-2 text-right font-medium">
-                        Spend
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {properties.map((property) => (
-                      <tr key={property.id} className="border-b border-line last:border-0">
-                        <td className="px-4 py-2.5">
-                          <Link
-                            href={`/properties/${property.id}`}
-                            className="font-medium text-accent-deep hover:underline"
-                          >
-                            {property.name}
-                          </Link>
-                        </td>
-                        <td className="px-4 py-2.5 text-right">{property.unitCount}</td>
-                        <td className="px-4 py-2.5 text-right">
-                          {property.openRequests}
-                        </td>
-                        <td className="px-4 py-2.5 text-right font-medium">
-                          {formatMoney(property.totalSpend) ?? "$0"}
-                        </td>
-                      </tr>
-                    ))}
-                    <tr className="bg-canvas">
-                      <td className="px-4 py-2.5 font-medium">Total</td>
-                      <td />
-                      <td />
-                      <td className="px-4 py-2.5 text-right font-semibold">
-                        {formatMoney(spend) ?? "$0"}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          )}
         </>
       )}
     </div>
   );
 }
 
-function StatCard({
-  label,
-  value,
-  tone,
-  accent,
-}: {
-  label: string;
-  value: string;
-  tone: string;
-  accent: string;
-}) {
+function StatCard({ label, value, tone = "text-ink" }: { label: string; value: string; tone?: string }) {
   return (
-    <div
-      className={
-        "rounded-xl border border-line border-l-4 bg-surface px-4 py-3 " + accent
-      }
-    >
-      <dt className="text-xs font-medium text-muted">{label}</dt>
-      <dd className={"mt-1 text-2xl font-semibold " + tone}>{value}</dd>
+    <div className="rounded-xl border border-line bg-surface px-4 py-3">
+      <dt className="text-xs font-medium uppercase tracking-wide text-muted">
+        {label}
+      </dt>
+      <dd className={"mt-1 text-2xl font-bold " + tone}>{value}</dd>
     </div>
   );
 }
 
-function StatusGroup({
-  title,
-  count,
+function BoardColumn({
+  label,
+  dot,
   requests,
   from,
+  emptyNote,
 }: {
-  title: string;
-  count: number;
+  label: string;
+  dot: string;
   requests: RequestRow[];
   from: string;
+  emptyNote: string;
 }) {
   return (
-    <div className="rounded-xl border border-line bg-surface">
-      <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
-        <h3 className="text-sm font-semibold">{title}</h3>
-        <span className="rounded-full bg-canvas px-2 py-0.5 text-xs font-medium text-muted">
-          {count}
+    <div className="rounded-xl border border-line bg-canvas p-2">
+      <div className="flex items-center gap-2 px-2 py-1.5">
+        <span aria-hidden className={"h-2 w-2 rounded-full " + dot} />
+        <h3 className="text-sm font-semibold">{label}</h3>
+        <span className="ml-auto rounded-full bg-surface px-2 py-0.5 text-xs font-medium text-muted">
+          {requests.length}
         </span>
       </div>
       {requests.length === 0 ? (
-        <p className="px-4 py-4 text-xs text-muted">Nothing here right now.</p>
+        <p className="px-2 pb-2 pt-1 text-xs text-muted">{emptyNote}</p>
       ) : (
-        <ul>
+        <ul className="space-y-2">
           {requests.map((request) => (
-            <RequestRowItem key={request.id} request={request} from={from} />
+            <BoardCard key={request.id} request={request} from={from} showPriority={false} />
           ))}
         </ul>
       )}
