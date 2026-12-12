@@ -213,15 +213,17 @@ built by [Dockerfile](Dockerfile) (deps → tools → build → run stages).
    units).
 2. Pick the unit, enter a title, description (optional), category, and
    priority, then **Create request**.
-3. The request appears immediately in the dashboard's **Needs attention**
-   strip, on the Requests page, and under its unit on the property page.
+3. The request appears immediately in the **Open** column of the dashboard
+   workflow board — and in **Needs attention** as well if its priority is
+   Urgent — plus on the Requests page and under its unit on the property page.
 
 **Workflow 2 — vendor, schedule, complete, cost:**
 
 1. Click any request title (dashboard, property page, or Requests page) to
    open its detail page.
 2. In **Edit request**, set a vendor name and move **Status** to
-   `Scheduled` — save. The request moves to the board's Scheduled column.
+   `Scheduled` — save. The request moves to the Scheduled column of the
+   dashboard workflow board (and out of Needs attention once completed).
 3. Move **Status** to `Completed` and enter a cost, then save. The completed
    date is set, and the property page's **repair spend** goes up by that cost.
 4. Completing requires **both a vendor name and a cost** (0 is allowed);
